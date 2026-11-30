@@ -18,14 +18,35 @@
     <input type="password" id="password" name="password" required>
 
     <button type="submit">Log in</button>
+
+    <!-- Shown only when the login fails -->
+    <p id="error-message" class="error-message"></p>
   </form>
 
   <script>
-    // There is no real login check yet.
-    // For now, submitting the form just takes you to the chat page.
-    document.getElementById("login-form").addEventListener("submit", function (event) {
+    const loginForm = document.getElementById("login-form");
+    const errorMessage = document.getElementById("error-message");
+
+    loginForm.addEventListener("submit", async function (event) {
       event.preventDefault(); // stop the page from reloading
-      window.location.href = "/";
+
+      // Send the username and password to the server as JSON
+      const response = await fetch("/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: document.getElementById("username").value,
+          password: document.getElementById("password").value,
+        }),
+      });
+
+      if (response.ok) {
+        // Correct credentials: go to the chat page
+        window.location.href = "/";
+      } else {
+        // Wrong credentials: show the error message
+        errorMessage.textContent = "Incorrect username or password";
+      }
     });
   </script>
 
