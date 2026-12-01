@@ -48,11 +48,11 @@ class LoginData(BaseModel):
 def login(data: LoginData, response: Response):
     user = find_user(data.username)
 
-    if user is None or not check_password(data.password, user.password):
+    if user is None or not check_password(data.password, user["password"]):
         raise HTTPException(status_code=401, detail="Incorrect username or password")
 
     # INSECURE (on purpose, for teaching): the cookie is just the plain username.
     # It is not signed, so the server can't tell if the user edited or invented it.
-    response.set_cookie(key="username", value=user.username)
+    response.set_cookie(key="username", value=user["username"])
 
     return {"message": "Logged in"}

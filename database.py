@@ -1,47 +1,59 @@
+import sqlite3
+
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
-from sqlalchemy import create_engine, select
-from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
 # The database is a single file called "app.db" in the project folder
-engine = create_engine("sqlite:///app.db")
+DATABASE_FILE = "app.db"
 
 # Turns passwords into Argon2 hashes and checks them
 password_hasher = PasswordHasher()
 
 
-# Every table we create will be based on this class
-class Base(DeclarativeBase):
-    pass
-
-
-# The "users" table, with one row per user
-class User(Base):
-    __tablename__ = "users"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    username: Mapped[str] = mapped_column(unique=True)
-    # This holds the Argon2 hash of the password, never the password itself
-    password: Mapped[str]
+def connect():
+    # Open a connection to the database (the file is created if it doesn't exist)
+    connection = sqlite3.connect(DATABASE_FILE)
+    # Lets us read columns by name, for example user["password"]
+    connection.row_factory = sqlite3.Row
+    return connection
 
 
 def create_database():
-    # Create the tables (does nothing if they already exist)
-    Base.metadata.create_all(engine)
+    connection = connect()
+
+    # Create the "users" table (does nothing if it already exists)
+    # The password column holds the Argon2 hash, never the password itself
+    connection.execute("""
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY,
+            username TEXT NOT NULL UNIQUE,
+            password TEXT NOT NULL
+        )
+    """)
 
     # Add the sample "admin" user if it isn't there yet
-    with Session(engine) as session:
-        admin = session.scalar(select(User).where(User.username == "admin"))
-        if admin is None:
-            hashed = password_hasher.hash("admin")
-            session.add(User(username="admin", password=hashed))
-            session.commit()
+    if find_user("admin") is None:
+        hashed = password_hasher.hash("admin")
+        connection.execute(
+            "INSERT INTO users (username, password) VALUES (?, ?)",
+            ("admin", hashed),
+        )
+
+    connection.commit()  # save the changes
+    connection.close()
 
 
 def find_user(username):
     # Look up a user by username. Returns None if there is no such user.
-    with Session(engine) as session:
-        return session.scalar(select(User).where(User.username == username))
+    # The "?" is replaced safely by the value, which prevents SQL injection.
+    # Never build SQL by joining strings with user input.
+    connection = connect()
+    user = connection.execute(
+        "SELECT id, username, password FROM users WHERE username = ?",
+        (username,),
+    ).fetchone()
+    connection.close()
+    return user
 
 
 def check_password(password, hashed_password):
