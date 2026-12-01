@@ -56,10 +56,10 @@ class LoginData(BaseModel):
 def login(data: LoginData, request: Request):
     user = find_user(data.username)
 
-    if user is None or not check_password(data.password, user.password):
+    if user is None or not check_password(data.password, user["password"]):
         raise HTTPException(status_code=401, detail="Incorrect username or password")
 
     # Remember who logged in. This is saved in the signed cookie.
-    request.session["username"] = user.username
+    request.session["username"] = user["username"]
 
     return {"message": "Logged in"}
